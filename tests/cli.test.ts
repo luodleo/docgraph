@@ -53,4 +53,19 @@ describe('CLI', () => {
     expect(status).toBe(2);
     expect(stderr).toContain('其他会话正在索引');
   });
+  it('graph.sqlite 损坏时 sync 抛中文恢复指引而非英文栈', () => {
+    // 写入非 SQLite 字节损坏 graph.sqlite，sync 经 openDb 收口应报中文指引
+    const graphDir = path.join(root, '.docgraph');
+    fs.mkdirSync(graphDir, { recursive: true });
+    fs.writeFileSync(path.join(graphDir, 'graph.sqlite'), Buffer.from('not a sqlite db'));
+    let stderr = '';
+    try {
+      cli(['--root', root, 'sync']);
+    } catch (e: any) {
+      stderr = e.stderr ?? '';
+    }
+    expect(stderr).toContain('数据库损坏');
+    expect(stderr).toContain('docgraph init --force');
+    expect(stderr).not.toContain('SqliteError');
+  });
 });

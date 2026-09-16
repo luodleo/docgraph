@@ -10,7 +10,7 @@
     "build": "tsc",
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
-    "mcp": "tsx src/mcp-server.ts"
+    "mcp": "tsx src/cli.ts mcp"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

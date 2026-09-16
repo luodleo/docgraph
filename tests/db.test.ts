@@ -19,4 +19,16 @@ describe('db', () => {
   it('readonly 打开不存在的库抛错', () => {
     expect(() => openDb(path.join(tmpRoot(), 'none.sqlite'), { readonly: true })).toThrow();
   });
+  it('损坏的库抛中文恢复指引而非英文 SqliteError', () => {
+    const dbPath = path.join(tmpRoot(), 'graph.sqlite');
+    fs.writeFileSync(dbPath, Buffer.from('这不是 SQLite 数据库'));
+    let msg = '';
+    try { openDb(dbPath); } catch (e: any) { msg = e.message; }
+    expect(msg).toContain('数据库损坏');
+    expect(msg).toContain('docgraph init --force');
+    expect(msg).not.toContain('SqliteError');
+    let roMsg = '';
+    try { openDb(dbPath, { readonly: true }); } catch (e: any) { roMsg = e.message; }
+    expect(roMsg).toContain('数据库损坏');
+  });
 });

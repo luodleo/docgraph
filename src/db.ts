@@ -6,12 +6,21 @@ export type Db = Database.Database;
 
 export function openDb(dbPath: string, opts: { readonly?: boolean } = {}): Db {
   if (!opts.readonly) fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  const db = new Database(dbPath, opts.readonly ? { readonly: true, fileMustExist: true } : {});
-  if (!opts.readonly) {
-    db.pragma('journal_mode = WAL');
-    migrate(db);
+  try {
+    const db = new Database(dbPath, opts.readonly ? { readonly: true, fileMustExist: true } : {});
+    // 探针查询：readonly 模式不在此处 migrate，借 sqlite_master 触发头部校验，让损坏检测统一收口
+    db.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get();
+    if (!opts.readonly) {
+      db.pragma('journal_mode = WAL');
+      migrate(db);
+    }
+    return db;
+  } catch (e: any) {
+    if (e?.code === 'SQLITE_NOTADB' || /file is not a database/i.test(String(e?.message ?? ''))) {
+      throw new Error(`数据库损坏，请执行 docgraph init --force 重建索引（${dbPath}）`);
+    }
+    throw e;
   }
-  return db;
 }
 
 export function migrate(db: Db): void {

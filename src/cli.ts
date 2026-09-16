@@ -33,13 +33,16 @@ program
   .description('luodleo 文档知识图谱：.luodleo/ 派生索引查询')
   .option('--root <path>', '项目根目录（默认当前目录）', process.cwd());
 
-program.command('init').description('全量建索引').action(() => {
-  const root = program.opts().root;
-  try {
-    console.log(formatSyncReport(initIndex(root)));
-    ensureGitignore(root);
-  } catch (e) { handleLockError(e); }
-});
+program.command('init')
+  .description('全量建索引')
+  .option('--force', '忽略现有索引，强制全量重建（数据库损坏时用此重建）')
+  .action(() => {
+    const root = program.opts().root;
+    try {
+      console.log(formatSyncReport(initIndex(root)));
+      ensureGitignore(root);
+    } catch (e) { handleLockError(e); }
+  });
 
 program.command('sync').description('增量刷新索引并重建 overview 三表').action(() => {
   try { console.log(formatSyncReport(syncIndex(program.opts().root))); }
