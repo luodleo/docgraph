@@ -7,8 +7,8 @@ export interface EndRepo { name: string; root: string; dbPath: string; }
 
 export interface Federation {
   self: EndRepo;
-  ends: EndRepo[];              // 含 self；仅 DB 就绪的端
-  missing: { name: string; root: string }[];  // 已登记但无索引
+  ends: EndRepo[];              // 仅 DB 就绪的端（含 self，若本端已建索引）
+  missing: { name: string; root: string }[];  // 已登记但无索引；self 无索引时以「本端」列入
 }
 
 export function readFederation(root: string): Federation {
@@ -26,14 +26,15 @@ export function readFederation(root: string): Federation {
       else missing.push({ name, root: eroot });
     }
   }
-  if (!ends.length && fs.existsSync(self.dbPath)) ends.push(self);
   const dedup = ends.filter(e => path.resolve(e.root) !== path.resolve(root));
-  return { self, ends: [self, ...dedup], missing };
+  if (fs.existsSync(self.dbPath)) return { self, ends: [self, ...dedup], missing };
+  return { self, ends: dedup, missing: [{ name: '本端', root }, ...missing] };
 }
 
 /** 对每个 DB 就绪的端执行 fn；多端时各段加 ### [端名] 前缀；missing 端输出提示 */
 export function federatedText(root: string, fn: (db: Db, label: string) => string): string {
   const fed = readFederation(root);
+  if (!fed.ends.length) return '> ⚠️ 本端与其他端均无索引，请先运行 docgraph init';
   const parts: string[] = [];
   for (const e of fed.ends) {
     const db = openDb(e.dbPath, { readonly: true });

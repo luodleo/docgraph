@@ -29,4 +29,14 @@ describe('联邦查询', () => {
     expect(out).toContain('ghost');
     expect(out).toContain('无索引');
   });
+  it('本端与其他端均无索引时降级为中文提示且不抛异常', () => {
+    const repoC = path.join(base, 'repo-c');
+    fs.mkdirSync(path.join(repoC, '.luodleo', 'flows'), { recursive: true });
+    fs.writeFileSync(path.join(repoC, '.luodleo', 'flows', 'project-path.md'),
+      `# 项目路径\n\n- 端 ghost：${path.join(base, 'nope')}\n`);
+    expect(() => runExplore(repoC, 'pay')).not.toThrow();
+    const out = runExplore(repoC, 'pay');
+    expect(out).toContain('无索引');
+    expect(out).toContain('docgraph init');
+  });
 });
