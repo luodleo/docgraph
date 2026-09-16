@@ -1,5 +1,5 @@
 CREATE TABLE orders (
-  id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL,
-  amount REAL NOT NULL
+  id BIGINT PRIMARY KEY,
+  item_id BIGINT NOT NULL
 );
+ALTER TABLE orders ADD COLUMN status INT;
