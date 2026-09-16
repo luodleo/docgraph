@@ -34,4 +34,23 @@ describe('CLI', () => {
     cli(['--root', root, 'init']);
     expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toContain('.docgraph');
   });
+  it('预置活跃锁文件时 init 报 busy 并以退出码 2 结束', () => {
+    // 选 busy 路径：锁文件刚写入、mtime 即当前时间，ageMs 极小必判 busy，
+    // 无需像 stale 那样回拨 mtime（Windows 上 utimes 粒度易抖动），更确定。
+    // 锁文件路径与格式对齐 src/lock.ts 的 acquireLock：root/.docgraph/lock，内容为 { pid, ts } JSON。
+    const graphDir = path.join(root, '.docgraph');
+    fs.mkdirSync(graphDir, { recursive: true });
+    fs.writeFileSync(path.join(graphDir, 'lock'), JSON.stringify({ pid: process.pid, ts: Date.now() }));
+    let status: number | undefined;
+    let stderr = '';
+    try {
+      cli(['--root', root, 'init']);
+    } catch (e: any) {
+      // execFileSync 在非零退出时抛错，status 即退出码，stderr 为子进程错误输出
+      status = e.status;
+      stderr = e.stderr ?? '';
+    }
+    expect(status).toBe(2);
+    expect(stderr).toContain('其他会话正在索引');
+  });
 });
