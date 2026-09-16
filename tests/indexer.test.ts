@@ -39,6 +39,26 @@ describe('indexer', () => {
     expect(db.prepare("SELECT COUNT(*) c FROM nodes WHERE id='doc:pages/order.md'").get() as any).toEqual({ c: 0 });
     db.close();
   });
+  it('syncIndex 幂等：hash 未变不重解析', () => {
+    initIndex(root);
+    const countAll = () => {
+      const db = openDb(path.join(root, '.docgraph', 'graph.sqlite'), { readonly: true });
+      const nodes = (db.prepare("SELECT COUNT(*) c FROM nodes WHERE kind IN ('page','controller','flow','sql','overview','task','bug','progress')").get() as any).c;
+      const edges = (db.prepare('SELECT COUNT(*) c FROM edges').get() as any).c;
+      db.close();
+      return { nodes, edges };
+    };
+    const before = countAll();
+    const report = syncIndex(root);
+    // 核心契约：全部 hash 未变 → 零重解析、零变更
+    expect(report.total).toBe(0);
+    expect(report.added).toBe(0);
+    expect(report.updated).toBe(0);
+    expect(report.removed).toBe(0);
+    expect(report.errors).toEqual([]);
+    // DB 状态稳定：doc 节点数与边数均不变
+    expect(countAll()).toEqual(before);
+  });
   it('statusIndex 报告计数与 degraded', () => {
     initIndex(root);
     const s = statusIndex(root);
