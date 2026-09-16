@@ -7,6 +7,7 @@ import { runExplore, runImpact, runChain, runDocs } from './query/run.js';
 import { removeLock, LockError } from './lock.js';
 import { exportOverview } from './export-overview.js';
 import { formatStatus, formatSyncReport } from './report.js';
+import { startMcpServer } from './mcp-server.js';
 
 function handleLockError(e: unknown): void {
   if (e instanceof LockError) {
@@ -76,9 +77,6 @@ program.command('export').description('重建 overview 三表').action(() => {
 });
 
 program.command('mcp').description('启动 MCP server（stdio）').action(async () => {
-  // mcp-server.ts 由 Task 13 落地；用变量指定符避免字面量动态导入在模块缺失时触发 TS2307，运行时行为不变
-  const mcpModule = './mcp-server.js';
-  const { startMcpServer } = await import(mcpModule);
   await startMcpServer();
 });
 
