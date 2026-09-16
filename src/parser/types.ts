@@ -15,6 +15,7 @@ export interface EntityOut {
   defines: boolean;                     // true=定义方（Controller/SQL），false=引用方
 }
 export interface EdgeOut { from: string; to: string; kind: string; context: string; }
+export interface IndexRow { toPath: string; domain?: string; status?: string; }
 export interface ParsedDoc {
   name: string;
   desc: string;
@@ -22,5 +23,6 @@ export interface ParsedDoc {
   docRefs: DocRef[];
   entities: EntityOut[];
   edges: EdgeOut[];
+  indexRows?: IndexRow[];               // 仅 overview 解析产出
 }
 export interface ParseCtx { domain?: string; }
