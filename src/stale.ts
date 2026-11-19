@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Db } from './db.js';
 
-const DOC_KINDS = ['page', 'controller', 'flow', 'sql', 'overview', 'task', 'bug', 'progress'];
+const DOC_KINDS = ['page', 'controller', 'flow', 'sql', 'task', 'bug', 'progress'];
 
 /**
  * 自上次索引后内容有变化的文档清单（对齐 codegraph answer-freshness 的思路）：

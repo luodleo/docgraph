@@ -22,7 +22,7 @@ export function classifyDoc(rel: string): Classified | null {
   if (mTemp) {
     return { kind: mTemp[2] as DocKind, temp: true, ticketId: mTemp[1], scope: scopeOf(rel) };
   }
-  if (rel === 'overview.md') return { kind: 'overview', temp: false, ticketId: null, scope: null };
+  if (rel === 'overview.md') return null; // overview.md 已废除（索引归 DocGraph 图谱），残留文件不参与索引
   const dir: [RegExp, DocKind][] = [
     [/^pages\//, 'page'],
     [/^controllers\//, 'controller'],

@@ -9,10 +9,8 @@ import { parsePage } from './parser/page.js';
 import { parseController } from './parser/controller.js';
 import { parseFlow } from './parser/flow.js';
 import { parseSqlDoc } from './parser/sql-doc.js';
-import { parseOverview } from './parser/overview.js';
 import { parseTemp } from './parser/temp.js';
 import type { EntityOut, ParsedDoc, ParseCtx } from './parser/types.js';
-import { exportOverview } from './export-overview.js';
 import { VERSION, PARSER_VERSION } from './version.js';
 
 export interface ScannedDoc { rel: string; abs: string; hash: string; mtime: number; cls: Classified; }
@@ -26,7 +24,7 @@ export interface StatusReport {
   indexVersion: string | null; parserVersion: string | null;
 }
 
-const DOC_KINDS = ['page', 'controller', 'flow', 'sql', 'overview', 'task', 'bug', 'progress'];
+const DOC_KINDS = ['page', 'controller', 'flow', 'sql', 'task', 'bug', 'progress'];
 
 export function scanDocs(root: string): ScannedDoc[] {
   const { docsDir } = graphPaths(root);
@@ -61,9 +59,17 @@ function parseOne(doc: ScannedDoc, src: string, ctx: ParseCtx): ParsedDoc {
     case 'controller': return parseController(doc.rel, src, ctx);
     case 'flow': return parseFlow(doc.rel, src, ctx);
     case 'sql': return parseSqlDoc(doc.rel, src, ctx);
-    case 'overview': return parseOverview(doc.rel, src, ctx);
     default: return parseTemp(doc.rel, src, doc.cls as { kind: 'task' | 'bug' | 'progress' }, ctx);
   }
+}
+
+/** 业务域注册表：frontmatter（`---\ndomain: 交易\n---`）写在文档事实源上，sync 解析富化（索引归图谱，overview.md 已废除） */
+function readFrontmatterDomain(abs: string): string | null {
+  if (!abs.endsWith('.md')) return null;
+  const m = fs.readFileSync(abs, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return null;
+  const dm = m[1].match(/^domain:\s*(.+?)\s*$/m);
+  return dm ? dm[1] : null;
 }
 
 /** 清除某文档及其“拥有”的实体节点与相关边（实体以首个写入者的 path 为归属） */
@@ -104,15 +110,6 @@ function runSync(db: Db, root: string): SyncReport {
   }
   const currentRels = new Set(docs.map(d => d.rel));
 
-  // overview 先行解析，建立 path→domain 富化表
-  const domainMap = new Map<string, string>();
-  for (const d of docs.filter(x => x.cls.kind === 'overview')) {
-    try {
-      const parsed = parseOverview(d.rel, fs.readFileSync(d.abs, 'utf8'), {});
-      for (const r of parsed.indexRows ?? []) if (r.domain) domainMap.set(r.toPath, r.domain);
-    } catch (e: any) { report.errors.push(`${d.rel}: ${e.message}`); }
-  }
-
   const tx = db.transaction(() => {
     for (const d of docs) {
       const prev = prevHashes.get(d.rel);
@@ -122,14 +119,14 @@ function runSync(db: Db, root: string): SyncReport {
       let degraded = false;
       let parsed: ParsedDoc;
       try {
-        parsed = parseOne(d, fs.readFileSync(d.abs, 'utf8'), { domain: domainMap.get(d.rel) });
+        parsed = parseOne(d, fs.readFileSync(d.abs, 'utf8'), {});
       } catch (e: any) {
         degraded = true;
         parsed = { name: d.rel, desc: '', docRefs: [], entities: [], edges: [] };
         report.errors.push(`${d.rel}: ${e.message}`);
       }
       if (degraded) report.degraded.push(d.rel);
-      const domain = domainMap.get(d.rel) ?? null;
+      const domain = readFrontmatterDomain(d.abs);
       clearDoc(db, docId, d.rel);
       upsertDocNode(db, d, parsed, degraded, domain);
       for (const ent of parsed.entities) upsertEntityNode(db, ent, d.rel, domain);
@@ -146,9 +143,6 @@ function runSync(db: Db, root: string): SyncReport {
     setMeta(db, 'parser_version', PARSER_VERSION);
   });
   tx();
-
-  // overview 生成段若被重写，exportOverview 内部已回写 doc 节点 hash/mtime 自校准，无需二次收敛
-  try { exportOverview(root); } catch (e: any) { report.errors.push(`export: ${e.message}`); }
   return report;
 }
 

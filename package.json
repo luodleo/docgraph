@@ -1,6 +1,6 @@
 {
   "name": "docgraph",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "luodleo 文档知识图谱：.luodleo/ 派生索引，SQLite 存储，explore/impact/chain 查询",
   "type": "module",
   "bin": {

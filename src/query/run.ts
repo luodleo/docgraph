@@ -25,12 +25,15 @@ function chainDb(db: Db, target: string): string {
 }
 
 function docsDb(db: Db, opts: { type?: string; domain?: string }): string {
-  const cond: string[] = ["kind IN ('page','controller','flow','sql','overview')"];
+  const cond: string[] = ["kind IN ('page','controller','flow','sql')"];
   const args: string[] = [];
   if (opts.type) { cond.push('kind = ?'); args.push(opts.type); }
   if (opts.domain) { cond.push('domain = ?'); args.push(opts.domain); }
-  const rows = db.prepare(`SELECT id, kind, name, path, domain, desc, degraded FROM nodes
-    WHERE ${cond.join(' AND ')} ORDER BY kind, name`).all(...args) as NodeHit[];
+  // 涉及端列：flow 行从 multi_end 边聚合对端 scope，替代已废除的 flows-index 表
+  const rows = db.prepare(`SELECT id, kind, name, path, domain, desc, degraded,
+      (SELECT GROUP_CONCAT(DISTINCT n.scope) FROM edges e JOIN nodes n ON n.id = e.to_id
+        WHERE e.from_id = nodes.id AND e.kind = 'multi_end' AND n.scope IS NOT NULL) AS ends
+    FROM nodes WHERE ${cond.join(' AND ')} ORDER BY kind, name`).all(...args) as (NodeHit & { ends?: string })[];
   return formatDocs(rows);
 }
 

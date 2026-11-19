@@ -1,9 +1,9 @@
-export type DocKind = 'page' | 'controller' | 'flow' | 'sql' | 'overview' | 'task' | 'bug' | 'progress';
+export type DocKind = 'page' | 'controller' | 'flow' | 'sql' | 'task' | 'bug' | 'progress';
 export type EntityKind = 'api' | 'table' | 'mq';
 
 export interface DocRef {
   toPath: string;                       // 相对 .luodleo/ 的目标文档路径
-  kind: 'related_flow' | 'multi_end' | 'overview_index';
+  kind: 'related_flow' | 'multi_end';
   context: string;
 }
 export interface EntityOut {
@@ -15,7 +15,7 @@ export interface EntityOut {
   defines: boolean;                     // true=定义方（Controller/SQL），false=引用方
 }
 export interface EdgeOut { from: string; to: string; kind: string; context: string; }
-export interface IndexRow { toPath: string; domain?: string; status?: string; }
+
 export interface ParsedDoc {
   name: string;
   desc: string;
@@ -23,6 +23,5 @@ export interface ParsedDoc {
   docRefs: DocRef[];
   entities: EntityOut[];
   edges: EdgeOut[];
-  indexRows?: IndexRow[];               // 仅 overview 解析产出
 }
-export interface ParseCtx { domain?: string; }
+export interface ParseCtx {}

@@ -5,7 +5,6 @@ import path from 'node:path';
 import { initIndex, syncIndex, statusIndex, staleReason } from './indexer.js';
 import { runExplore, runImpact, runChain, runDocs } from './query/run.js';
 import { removeLock, LockError } from './lock.js';
-import { exportOverview } from './export-overview.js';
 import { formatStatus, formatSyncReport } from './report.js';
 import { startMcpServer } from './mcp-server.js';
 import { VERSION } from './version.js';
@@ -85,10 +84,6 @@ program.command('docs').option('--type <type>', 'page/controller/flow/sql/overvi
   .option('--domain <domain>', '业务域').action((opts: { type?: string; domain?: string }) => {
     console.log(runDocs(program.opts().root, opts));
   });
-
-program.command('export').description('重建 overview 三表').action(() => {
-  console.log(exportOverview(program.opts().root));
-});
 
 program.command('mcp').description('启动 MCP server（stdio）').action(async () => {
   await startMcpServer();

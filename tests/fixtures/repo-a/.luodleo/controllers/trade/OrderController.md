@@ -1,3 +1,7 @@
+---
+domain: 交易
+---
+
 # Controller: OrderController
 
 > 本文档是 Controller 的**执行简报**：业务规则、接口契约、注意事项。

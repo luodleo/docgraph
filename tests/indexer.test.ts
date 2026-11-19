@@ -15,7 +15,7 @@ beforeEach(() => {
 describe('indexer', () => {
   it('initIndex 全量建索引', () => {
     const report = initIndex(root);
-    expect(report.added).toBeGreaterThanOrEqual(6);
+    expect(report.added).toBeGreaterThanOrEqual(5); // page/controller/flow/sql + 临时任务文档（overview.md 已废除不入库）
     expect(report.errors).toEqual([]);
     const db = openDb(path.join(root, '.docgraph', 'graph.sqlite'), { readonly: true });
     const page = db.prepare("SELECT domain FROM nodes WHERE id='doc:pages/order.md'").get() as any;
@@ -24,7 +24,7 @@ describe('indexer', () => {
     expect(api.kind).toBe('api');
     expect(api.path).toBe('controllers/trade/OrderController.md');
     const edgeCount = (db.prepare('SELECT COUNT(*) c FROM edges').get() as any).c;
-    expect(edgeCount).toBeGreaterThanOrEqual(10);
+    expect(edgeCount).toBeGreaterThanOrEqual(9); // overview.md 废除后不再产生 mentions/overview_index 边
     db.close();
   });
   it('syncIndex 增量：变更重解析、删除清理', () => {
@@ -44,7 +44,7 @@ describe('indexer', () => {
     initIndex(root);
     const countAll = () => {
       const db = openDb(path.join(root, '.docgraph', 'graph.sqlite'), { readonly: true });
-      const nodes = (db.prepare("SELECT COUNT(*) c FROM nodes WHERE kind IN ('page','controller','flow','sql','overview','task','bug','progress')").get() as any).c;
+      const nodes = (db.prepare("SELECT COUNT(*) c FROM nodes WHERE kind IN ('page','controller','flow','sql','task','bug','progress')").get() as any).c;
       const edges = (db.prepare('SELECT COUNT(*) c FROM edges').get() as any).c;
       db.close();
       return { nodes, edges };
@@ -79,10 +79,19 @@ describe('indexer', () => {
     expect(s.indexVersion).toBe(VERSION);
     expect(s.parserVersion).toBe(PARSER_VERSION);
   });
-  it('overview 生成段重写后同轮收敛：init 后查询无过期文档', async () => {
+  it('业务域来自文档 frontmatter（overview.md 废除后注册表长在事实源上）', async () => {
     const { runExplore } = await import('../src/query/run.js');
     initIndex(root);
-    // 首轮 init 若 exportOverview 重写了 overview 文件，第二轮 tx 应已收敛
-    expect(runExplore(root, 'order')).not.toContain('答案可能过期');
+    const db = openDb(path.join(root, '.docgraph', 'graph.sqlite'), { readonly: true });
+    expect((db.prepare("SELECT domain FROM nodes WHERE id='doc:controllers/trade/OrderController.md'").get() as any).domain).toBe('交易');
+    expect((db.prepare("SELECT domain FROM nodes WHERE id='doc:sql/trade/001-init.sql'").get() as any).domain).toBeNull();
+    db.close();
+    // 未标注 domain 的文档查询时无域标注；overview.md 不参与索引
+    expect(runExplore(root, 'order')).toContain('doc:pages/order.md');
+  });
+  it('docs --type flow 列出涉及端（替代已废除的 flows-index 表）', async () => {
+    const { runDocs } = await import('../src/query/run.js');
+    initIndex(root);
+    expect(runDocs(root, { type: 'flow' })).toContain('涉及端');
   });
 });

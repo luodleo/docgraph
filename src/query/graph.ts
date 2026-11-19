@@ -14,7 +14,7 @@ export function findNodes(db: Db, kw: string, limit = 20): NodeHit[] {
   return db.prepare(`${SEL}
     WHERE LOWER(id) LIKE LOWER(?) OR LOWER(name) LIKE LOWER(?)
        OR LOWER(COALESCE(path,'')) LIKE LOWER(?) OR LOWER(COALESCE(desc,'')) LIKE LOWER(?)
-    ORDER BY CASE WHEN kind IN ('page','controller','flow','sql','overview') THEN 0 ELSE 1 END, name
+    ORDER BY CASE WHEN kind IN ('page','controller','flow','sql') THEN 0 ELSE 1 END, name
     LIMIT ?`).all(like, like, like, like, limit) as NodeHit[];
 }
 

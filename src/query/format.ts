@@ -1,7 +1,7 @@
 import type { ChainStep, Neighbor, NodeHit } from './graph.js';
 
 const KIND_CN: Record<string, string> = {
-  page: '页面', controller: '控制器', flow: '流程', sql: 'SQL', overview: '总览',
+  page: '页面', controller: '控制器', flow: '流程', sql: 'SQL',
   task: '任务文档', bug: 'Bug 文档', progress: '进度', api: '接口', table: '表', mq: '消息',
 };
 
@@ -38,11 +38,12 @@ export function formatChain(start: NodeHit, steps: ChainStep[], nameOf: (id: str
   return lines.join('\n');
 }
 
-export function formatDocs(rows: NodeHit[]): string {
+export function formatDocs(rows: (NodeHit & { ends?: string })[]): string {
   if (!rows.length) return '无匹配文档。';
   const lines = ['| 类型 | 名称 | 业务域 | 路径 | 描述 |', '| --- | --- | --- | --- | --- |'];
   for (const r of rows) {
-    lines.push(`| ${kindCn(r.kind)} | ${r.name} | ${r.domain ?? ''} | ${r.path ?? r.id} | ${r.desc} |`);
+    const ends = r.ends ? `｜涉及端：${r.ends}` : '';
+    lines.push(`| ${kindCn(r.kind)} | ${r.name} | ${r.domain ?? ''} | ${r.path ?? r.id} | ${r.desc}${ends} |`);
   }
   return lines.join('\n');
 }
