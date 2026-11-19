@@ -2,12 +2,13 @@
 import { Command } from 'commander';
 import fs from 'node:fs';
 import path from 'node:path';
-import { initIndex, syncIndex, statusIndex } from './indexer.js';
+import { initIndex, syncIndex, statusIndex, staleReason } from './indexer.js';
 import { runExplore, runImpact, runChain, runDocs } from './query/run.js';
 import { removeLock, LockError } from './lock.js';
 import { exportOverview } from './export-overview.js';
 import { formatStatus, formatSyncReport } from './report.js';
 import { startMcpServer } from './mcp-server.js';
+import { VERSION } from './version.js';
 
 function handleLockError(e: unknown): void {
   if (e instanceof LockError) {
@@ -31,6 +32,7 @@ const program = new Command();
 program
   .name('docgraph')
   .description('luodleo 文档知识图谱：.luodleo/ 派生索引查询')
+  .version(VERSION, '-V, --version', '显示版本号')
   .option('--root <path>', '项目根目录（默认当前目录）', process.cwd());
 
 program.command('init')
@@ -49,10 +51,19 @@ program.command('sync').description('增量刷新索引并重建 overview 三表
   catch (e) { handleLockError(e); }
 });
 
-program.command('status').description('索引状态').action(() => {
-  const root = program.opts().root;
-  console.log(formatStatus(root, statusIndex(root)));
-});
+program.command('status')
+  .description('索引状态')
+  .option('--strict', '索引缺失/损坏/过期时退出码非零（供脚本/CI 使用，对齐 codegraph status --strict）')
+  .action((opts: { strict?: boolean }) => {
+    const root = program.opts().root;
+    const s = statusIndex(root);
+    console.log(formatStatus(root, s));
+    if (opts.strict) {
+      if (!s.indexed) { console.error('严格模式：无索引'); process.exitCode = 1; return; }
+      const stale = staleReason(s.indexVersion, s.parserVersion);
+      if (stale) { console.error(`严格模式：索引过期（${stale}）`); process.exitCode = 1; }
+    }
+  });
 
 program.command('unlock').description('移除残留锁文件（确认死锁后使用）').action(() => {
   console.log(removeLock(program.opts().root, { force: true }));

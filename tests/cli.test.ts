@@ -68,4 +68,20 @@ describe('CLI', () => {
     expect(stderr).toContain('docgraph init --force');
     expect(stderr).not.toContain('SqliteError');
   });
+  it('status --strict：无索引/索引过期退出码非零，新鲜索引为 0', async () => {
+    let err: any;
+    try { cli(['--root', root, 'status', '--strict']); } catch (e: any) { err = e; }
+    expect(err?.status).toBe(1);
+    cli(['--root', root, 'init']);
+    expect(cli(['--root', root, 'status', '--strict'])).toContain('已索引');
+    // 篡改版本号模拟过期索引
+    const { openDb, setMeta } = await import('../src/db.js');
+    const db = openDb(path.join(root, '.docgraph', 'graph.sqlite'));
+    setMeta(db, 'docgraph_version', '0.0.1');
+    db.close();
+    err = undefined;
+    try { cli(['--root', root, 'status', '--strict']); } catch (e: any) { err = e; }
+    expect(err?.status).toBe(1);
+    expect((err?.stderr ?? '') + (err?.stdout ?? '')).toContain('索引过期');
+  });
 });

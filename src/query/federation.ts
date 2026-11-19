@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openDb, type Db } from '../db.js';
 import { graphPaths } from '../config.js';
+import { findStaleDocs } from '../stale.js';
 
 export interface EndRepo { name: string; root: string; dbPath: string; }
 
@@ -40,7 +41,13 @@ export function federatedText(root: string, fn: (db: Db, label: string) => strin
   for (const e of fed.ends) {
     const db = openDb(e.dbPath, { readonly: true });
     try {
-      const out = fn(db, e.name);
+      let out = fn(db, e.name);
+      // 答案新鲜度：列出索引后被修改的文档，提示先 sync（对齐 codegraph answer-freshness）
+      const stale = findStaleDocs(db, graphPaths(e.root).docsDir);
+      if (stale.length) {
+        const shown = stale.slice(0, 10).join('、');
+        out += `\n\n> ⚠️ 以下 ${stale.length} 篇文档自上次索引后有改动，答案可能过期：${shown}${stale.length > 10 ? ' 等' : ''}（在项目内执行 docgraph sync 刷新）`;
+      }
       parts.push(fed.ends.length > 1 ? `### [${e.name}]\n\n${out}` : out);
     } finally { db.close(); }
   }

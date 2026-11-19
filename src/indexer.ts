@@ -13,6 +13,7 @@ import { parseOverview } from './parser/overview.js';
 import { parseTemp } from './parser/temp.js';
 import type { EntityOut, ParsedDoc, ParseCtx } from './parser/types.js';
 import { exportOverview } from './export-overview.js';
+import { VERSION, PARSER_VERSION } from './version.js';
 
 export interface ScannedDoc { rel: string; abs: string; hash: string; mtime: number; cls: Classified; }
 export interface SyncReport {
@@ -22,6 +23,7 @@ export interface SyncReport {
 export interface StatusReport {
   indexed: boolean; lastSync: string | null;
   counts: Record<string, number>; degraded: string[]; gitignoreOk: boolean;
+  indexVersion: string | null; parserVersion: string | null;
 }
 
 const DOC_KINDS = ['page', 'controller', 'flow', 'sql', 'overview', 'task', 'bug', 'progress'];
@@ -140,9 +142,12 @@ function runSync(db: Db, root: string): SyncReport {
       if (!currentRels.has(rel)) { clearDoc(db, `doc:${rel}`, rel); report.removed++; }
     }
     setMeta(db, 'last_sync', report.lastSync);
+    setMeta(db, 'docgraph_version', VERSION);
+    setMeta(db, 'parser_version', PARSER_VERSION);
   });
   tx();
 
+  // overview 生成段若被重写，exportOverview 内部已回写 doc 节点 hash/mtime 自校准，无需二次收敛
   try { exportOverview(root); } catch (e: any) { report.errors.push(`export: ${e.message}`); }
   return report;
 }
@@ -182,7 +187,7 @@ export function statusIndex(root: string): StatusReport {
   const gp = graphPaths(root);
   const gitignoreOk = checkGitignore(root);
   if (!fs.existsSync(gp.dbPath)) {
-    return { indexed: false, lastSync: null, counts: {}, degraded: [], gitignoreOk };
+    return { indexed: false, lastSync: null, counts: {}, degraded: [], gitignoreOk, indexVersion: null, parserVersion: null };
   }
   const db = openDb(gp.dbPath, { readonly: true });
   const counts: Record<string, number> = {};
@@ -192,6 +197,26 @@ export function statusIndex(root: string): StatusReport {
   const degraded = (db.prepare('SELECT id FROM nodes WHERE degraded = 1').all() as { id: string }[])
     .map(r => r.id.slice(4));
   const lastSync = getMeta(db, 'last_sync');
+  const indexVersion = getMeta(db, 'docgraph_version');
+  const parserVersion = getMeta(db, 'parser_version');
   db.close();
-  return { indexed: true, lastSync, counts, degraded, gitignoreOk };
+  return { indexed: true, lastSync, counts, degraded, gitignoreOk, indexVersion, parserVersion };
+}
+
+/** 索引版本与当前运行版本的差异说明；null 表示一致（对齐 codegraph index-version-warning 的判定） */
+export function staleReason(indexVersion: string | null, parserVersion: string | null): string | null {
+  const parts: string[] = [];
+  if (indexVersion !== VERSION) parts.push(`索引版本 ${indexVersion ?? '未知（早期索引）'} ≠ 当前 ${VERSION}`);
+  if (parserVersion !== PARSER_VERSION) parts.push(`解析器版本 ${parserVersion ?? '未知'} ≠ 当前 ${PARSER_VERSION}`);
+  return parts.length ? parts.join('；') : null;
+}
+
+/** 读索引记录的构建版本；无索引返回 null（MCP 一次性过期提醒用） */
+export function buildInfo(root: string): { version: string | null; parser: string | null } | null {
+  const gp = graphPaths(root);
+  if (!fs.existsSync(gp.dbPath)) return null;
+  const db = openDb(gp.dbPath, { readonly: true });
+  try {
+    return { version: getMeta(db, 'docgraph_version'), parser: getMeta(db, 'parser_version') };
+  } finally { db.close(); }
 }

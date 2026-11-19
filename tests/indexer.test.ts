@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initIndex, syncIndex, statusIndex } from '../src/indexer.js';
-import { openDb } from '../src/db.js';
+import { openDb, getMeta } from '../src/db.js';
+import { VERSION, PARSER_VERSION } from '../src/version.js';
 
 let root: string;
 beforeEach(() => {
@@ -67,5 +68,21 @@ describe('indexer', () => {
     expect(s.counts.flow).toBe(1);
     expect(s.degraded).toEqual([]);
     expect(s.lastSync).toBeTruthy();
+  });
+  it('索引写入 docgraph/parser 版本，statusIndex 读回；旧索引版本可判过期', () => {
+    initIndex(root);
+    const db = openDb(path.join(root, '.docgraph', 'graph.sqlite'), { readonly: true });
+    expect(getMeta(db, 'docgraph_version')).toBe(VERSION);
+    expect(getMeta(db, 'parser_version')).toBe(PARSER_VERSION);
+    db.close();
+    const s = statusIndex(root);
+    expect(s.indexVersion).toBe(VERSION);
+    expect(s.parserVersion).toBe(PARSER_VERSION);
+  });
+  it('overview 生成段重写后同轮收敛：init 后查询无过期文档', async () => {
+    const { runExplore } = await import('../src/query/run.js');
+    initIndex(root);
+    // 首轮 init 若 exportOverview 重写了 overview 文件，第二轮 tx 应已收敛
+    expect(runExplore(root, 'order')).not.toContain('答案可能过期');
   });
 });
