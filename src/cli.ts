@@ -45,7 +45,7 @@ program.command('init')
     } catch (e) { handleLockError(e); }
   });
 
-program.command('sync').description('增量刷新索引并重建 overview 三表').action(() => {
+program.command('sync').description('增量刷新索引').action(() => {
   try { console.log(formatSyncReport(syncIndex(program.opts().root))); }
   catch (e) { handleLockError(e); }
 });
@@ -64,7 +64,7 @@ program.command('status')
     }
   });
 
-program.command('unlock').description('移除残留锁文件（确认死锁后使用）').action(() => {
+program.command('unlock').description('强制移除锁文件（逃生阀；死进程锁已被自动回收，一般用不到）').action(() => {
   console.log(removeLock(program.opts().root, { force: true }));
 });
 
@@ -80,7 +80,7 @@ program.command('chain').argument('<目标>').description('链路展开').action
   console.log(runChain(program.opts().root, target));
 });
 
-program.command('docs').option('--type <type>', 'page/controller/flow/sql/overview')
+program.command('docs').option('--type <type>', 'page/controller/flow/sql')
   .option('--domain <domain>', '业务域').action((opts: { type?: string; domain?: string }) => {
     console.log(runDocs(program.opts().root, opts));
   });
