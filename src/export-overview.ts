@@ -30,7 +30,9 @@ export function exportOverview(root: string): string {
         const end = out.indexOf(closeMark, start);
         if (end >= 0) {
           const existingBody = out.slice(start + open.length, end);
-          const body = `${open}\n${spec.render(db, existingBody)}\n${closeMark}`;
+          // 表格行与 closeMark 之间必须空一行：markdown-it 会把紧跟表格的
+          // <!-- /docgraph --> 吞进表格当数据行，进而被 parseOverview 索引成毒表节点
+          const body = `${open}\n${spec.render(db, existingBody)}\n\n${closeMark}`;
           const next = out.slice(0, start) + body + out.slice(end + closeMark.length);
           if (next !== out) changed = true;
           out = next;
@@ -103,7 +105,7 @@ function renderTablesIndex(db: Db, existingBody: string): string {
   const tables = db.prepare(`SELECT DISTINCT name FROM nodes WHERE kind = 'table' ORDER BY name`).all() as any[];
   const known = new Map<string, string>();
   for (const line of existingBody.split(/\r?\n/)) {
-    const m = line.match(/^\|\s*([A-Za-z0-9_]+)\s*\|/);
+    const m = line.match(/^\|\s*([A-Za-z0-9_][A-Za-z0-9_/.-]*)\s*\|/);
     if (m) known.set(m[1], line);
   }
   const lines = [

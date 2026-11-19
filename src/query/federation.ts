@@ -18,8 +18,9 @@ export function readFederation(root: string): Federation {
   const missing: { name: string; root: string }[] = [];
   if (fs.existsSync(pp)) {
     const src = fs.readFileSync(pp, 'utf8');
-    for (const m of src.matchAll(/^-\s*端\s+([^：:]+?)[：:]\s*(.+?)\s*$/gm)) {
+    for (const m of src.matchAll(/^-\s*端\s+([^：:]+?)[：:]\s*(.+?)\s*(?:（[^）]*）\s*)?$/gm)) {
       const name = m[1].trim();
+      // 路径行尾可带（现行 | 历史-弃用）标记，解析时剥离
       const eroot = m[2].trim();
       const dbPath = graphPaths(eroot).dbPath;
       if (fs.existsSync(dbPath)) ends.push({ name, root: eroot, dbPath });

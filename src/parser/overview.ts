@@ -37,7 +37,10 @@ export function parseOverview(rel: string, src: string, _ctx: ParseCtx = {}): Pa
     // 数据表关系
     if (h[0] && h[0].includes('表名')) {
       for (const r of t.rows) {
-        if (!r[0]) continue;
+        // 表名只能是库表标识符（允许 account_head/account_item 这类合并名）；
+        // markdown-it 会把紧跟表格的 <!-- /docgraph --> 注释行吞进表格当一行，
+        // 不过滤就会自维持生成毒行 | <!-- /docgraph --> |  |  |  |
+        if (!r[0] || !/^[\w][\w/.-]*$/.test(r[0])) continue;
         entities.push({ id: `table:${r[0]}`, kind: 'table', name: r[0], defines: false });
         edges.push({ from: docId, to: `table:${r[0]}`, kind: 'mentions', context: '' });
       }
