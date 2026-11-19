@@ -66,19 +66,35 @@ function sections(): SectionSpec[] {
   ];
 }
 
-const TYPE_CN: Record<string, string> = { page: 'Page', controller: 'Controller', flow: 'Flow', sql: 'SQL' };
-
+/**
+ * 业务域与文档索引：可见表按业务域聚合（一行一域），避免随文档数线性膨胀；
+ * path→业务域 映射放进 docgraph:domains 注释块（markdown 不渲染），sync 仍据此富化各文档业务域。
+ * 全量文档清单由 `docgraph docs` 查询承担。
+ */
 function renderDocsIndex(db: Db): string {
-  const rows = db.prepare(`SELECT name, kind, domain, desc, path FROM nodes
-    WHERE kind IN ('page','controller','flow','sql') AND temp = 0 ORDER BY kind, name`).all() as any[];
+  const rows = db.prepare(`SELECT name, kind, domain, path FROM nodes
+    WHERE kind IN ('page','controller','flow','sql') AND temp = 0 ORDER BY name`).all() as any[];
+  const byDomain = new Map<string, any[]>();
+  for (const r of rows) {
+    const dom = (r.domain ?? '').trim() || '未标注业务域';
+    if (!byDomain.has(dom)) byDomain.set(dom, []);
+    byDomain.get(dom)!.push(r);
+  }
+  const domains = [...byDomain.keys()].sort((a, b) =>
+    a === '未标注业务域' ? 1 : b === '未标注业务域' ? -1 : a.localeCompare(b, 'zh'));
   const lines = [
-    '| 名称 | 类型 | 业务域 | 一句话描述 | 标签 | 相关文档 | 状态（正常） |',
+    '| 业务域 | 文档数 | Page | Controller | Flow | SQL | 入口文档 |',
     '| --- | --- | --- | --- | --- | --- | --- |',
   ];
-  for (const r of rows) {
-    lines.push(`| ${r.name} | ${TYPE_CN[r.kind]} | ${r.domain ?? ''} | ${r.desc ?? ''} | ${r.domain ?? ''} | ${r.path} | 正常 |`);
+  for (const dom of domains) {
+    const docs = byDomain.get(dom)!;
+    const c = (k: string) => docs.filter(d => d.kind === k).length;
+    const pages = docs.filter(d => d.kind === 'page').map(d => d.name);
+    const entry = pages.slice(0, 3).join('、') + (pages.length > 3 ? ` 等 ${pages.length} 页` : '');
+    lines.push(`| ${dom} | ${docs.length} | ${c('page')} | ${c('controller')} | ${c('flow')} | ${c('sql')} | ${entry} |`);
   }
-  return lines.join('\n');
+  const dm = rows.filter(r => (r.domain ?? '').trim()).map(r => `${r.path}=${r.domain}`).sort();
+  return `${lines.join('\n')}\n\n<!-- docgraph:domains\n${dm.join('\n')}\n-->`;
 }
 
 function renderFlowsIndex(db: Db): string {

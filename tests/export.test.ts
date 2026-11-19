@@ -12,13 +12,30 @@ beforeEach(() => {
 });
 
 describe('export overview', () => {
-  it('init 后生成标记区间与索引行，手写区保留', () => {
+  it('init 后生成标记区间：docs-index 按业务域聚合、domains 注释块承载映射，手写区保留', () => {
     initIndex(root);
     const src = fs.readFileSync(overviewPath, 'utf8');
     expect(src).toContain('<!-- docgraph:docs-index -->');
-    expect(src).toContain('| order | Page | 交易 |');
+    // 聚合行：一域一行（域、文档数、各类型计数、入口文档）
+    expect(src).toMatch(/\| 交易 \| 3 \| 1 \| 1 \| 1 \| 0 \| order \|/);
+    expect(src).toMatch(/\| 未标注业务域 \| 1 \| 0 \| 0 \| 0 \| 1 \|  \|/);
+    // path→业务域 映射在注释块（markdown 不渲染），供 sync 富化业务域
+    expect(src).toContain('<!-- docgraph:domains');
+    expect(src).toContain('pages/order.md=交易');
+    expect(src).toContain('controllers/trade/OrderController.md=交易');
+    // 不再生成逐文档宽表：标记区间内无旧格式表头（fixture 中未标记的手工旧表保留不动，属既有只追加语义）
+    const section = src.slice(src.indexOf('<!-- docgraph:docs-index -->'), src.indexOf('<!-- /docgraph -->'));
+    expect(section).not.toContain('相关文档');
+    expect(section).toContain('| 交易 | 3 | 1 | 1 | 1 | 0 | order |');
     expect(src).toContain('## 项目简介');
     expect(src).toContain('Spring Boot + Vue');
+  });
+  it('二次 sync 后业务域仍由注释块富化（聚合形态闭环）', () => {
+    initIndex(root);
+    syncIndex(root);
+    const src = fs.readFileSync(overviewPath, 'utf8');
+    expect(src).toContain('pages/order.md=交易');
+    expect(src).toMatch(/\| 交易 \| 3 \|/);
   });
   it('tables-index 按表名合并：手工填写保留，新表追加', () => {
     initIndex(root);

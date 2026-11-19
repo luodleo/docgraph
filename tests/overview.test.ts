@@ -22,4 +22,26 @@ describe('parseOverview', () => {
     expect(parsed.entities).toContainEqual(
       { id: 'table:orders', kind: 'table', name: 'orders', defines: false });
   });
+  it('docgraph:domains 注释块解析为 indexRows（docs-index 聚合形态下映射不落可见表）', () => {
+    const src = [
+      '# demo',
+      '',
+      '<!-- docgraph:docs-index -->',
+      '| 业务域 | 文档数 | Page | Controller | Flow | SQL | 入口文档 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      '| 交易 | 4 | 1 | 1 | 1 | 1 | order |',
+      '',
+      '<!-- docgraph:domains',
+      'controllers/trade/OrderController.md=交易',
+      'pages/order.md=交易',
+      '-->',
+      '<!-- /docgraph -->',
+    ].join('\n');
+    const parsed2 = parseOverview('overview.md', src);
+    expect(parsed2.indexRows).toHaveLength(2);
+    expect(parsed2.indexRows).toContainEqual(
+      { toPath: 'pages/order.md', domain: '交易', status: undefined });
+    expect(parsed2.indexRows).toContainEqual(
+      { toPath: 'controllers/trade/OrderController.md', domain: '交易', status: undefined });
+  });
 });

@@ -8,15 +8,28 @@ export function parseOverview(rel: string, src: string, _ctx: ParseCtx = {}): Pa
   const edges: EdgeOut[] = [];
   const indexRows: IndexRow[] = [];
 
+  // docgraph 生成的 path→业务域 映射（docs-index 可见表已按业务域聚合，映射移至注释块）；
+  // 命中注释块的行不再走下方旧版逐文档表格的兼容分支
+  const commentDomains = new Map<string, string>();
+  for (const m of src.matchAll(/<!--\s*docgraph:domains\s*\n?([\s\S]*?)-->/g)) {
+    for (const line of m[1].split(/\r?\n/)) {
+      const kv = line.match(/^(\S.+?)=(.*)$/);
+      if (kv) commentDomains.set(kv[1].trim(), kv[2].trim());
+    }
+  }
+  for (const [toPath, domain] of commentDomains) {
+    if (domain) indexRows.push({ toPath, domain, status: undefined });
+  }
+
   for (const t of extractTables(src)) {
     const h = t.header;
-    // 业务域与文档索引
+    // 业务域与文档索引（旧版逐文档表格，兼容尚未重新 sync 的项目）
     if (h.some(c => c.includes('相关文档'))) {
       const iPath = h.findIndex(c => c.includes('相关文档'));
       const iDomain = h.findIndex(c => c.includes('业务域'));
       const iStatus = h.findIndex(c => c.includes('状态'));
       for (const r of t.rows) {
-        if (!r[iPath]) continue;
+        if (!r[iPath] || commentDomains.has(r[iPath])) continue;
         indexRows.push({
           toPath: r[iPath],
           domain: iDomain >= 0 ? r[iDomain] : undefined,
